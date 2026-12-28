@@ -1199,29 +1199,99 @@
       window.addEventListener('resize', updateHeaderTone, { passive: true });
     }
 
-    // 滚动高亮桌面与移动端导航
+    // 滚动高亮桌面与移动端导航（基于参考线的 Scroll Spy，避免移动端高区块交集比例过小无法触发）
     const sections = ['works', 'experience', 'contact']
       .map((id) => document.getElementById(id))
       .filter(Boolean);
 
-    if ('IntersectionObserver' in window && sections.length) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const visible = entries
-            .filter((en) => en.isIntersecting)
-            .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-          if (!visible) return;
-          const id = visible.target.id;
-          document.querySelectorAll('[data-nav]').forEach((el) => {
-            el.classList.toggle('active', el.dataset.nav === id);
-          });
-          document.querySelectorAll('[data-mobile-nav]').forEach((el) => {
-            el.classList.toggle('active', el.dataset.mobileNav === id);
-          });
-        },
-        { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.4] }
-      );
-      sections.forEach((sec) => observer.observe(sec));
+    if (sections.length) {
+      let navClickLocked = false;
+      let navClickLockTimer = null;
+      let navIdleTimer = null;
+      let scrollRafId = null;
+
+      const setActiveNav = (id) => {
+        document.querySelectorAll('[data-nav]').forEach((el) => {
+          el.classList.toggle('active', el.dataset.nav === id);
+        });
+        document.querySelectorAll('[data-mobile-nav]').forEach((el) => {
+          el.classList.toggle('active', el.dataset.mobileNav === id);
+        });
+      };
+
+      const updateActiveNavByScroll = () => {
+        scrollRafId = null;
+        if (navClickLocked) return;
+
+        const scrollBottom = window.scrollY + window.innerHeight;
+        const docHeight = document.documentElement.scrollHeight;
+        if (scrollBottom >= docHeight - 24) {
+          setActiveNav(sections[sections.length - 1].id);
+          return;
+        }
+
+        const headerH = header ? header.offsetHeight : 64;
+        const probeY = headerH + 120;
+        let currentId = sections[0].id;
+        for (const sec of sections) {
+          if (sec.getBoundingClientRect().top <= probeY) {
+            currentId = sec.id;
+          }
+        }
+        setActiveNav(currentId);
+      };
+
+      const releaseNavLock = (shouldSync) => {
+        if (!navClickLocked) return;
+        navClickLocked = false;
+        if (navClickLockTimer) {
+          clearTimeout(navClickLockTimer);
+          navClickLockTimer = null;
+        }
+        if (navIdleTimer) {
+          clearTimeout(navIdleTimer);
+          navIdleTimer = null;
+        }
+        if (shouldSync) {
+          updateActiveNavByScroll();
+        }
+      };
+
+      const requestNavUpdate = () => {
+        if (navClickLocked) {
+          // 只要长距离平滑滚动还在进行，就续期空闲解锁计时器
+          if (navIdleTimer) clearTimeout(navIdleTimer);
+          navIdleTimer = setTimeout(() => releaseNavLock(true), 220);
+          return;
+        }
+        if (scrollRafId !== null) return;
+        scrollRafId = requestAnimationFrame(updateActiveNavByScroll);
+      };
+
+      // 点击导航项时立即高亮目标图标，锁定至平滑滚动结束（防止长距离滚动中途闪烁/回跳）
+      document.querySelectorAll('[data-nav], [data-mobile-nav]').forEach((link) => {
+        link.addEventListener('click', () => {
+          const targetId = link.dataset.nav || link.dataset.mobileNav;
+          if (!targetId) return;
+          setActiveNav(targetId);
+          navClickLocked = true;
+          if (navClickLockTimer) clearTimeout(navClickLockTimer);
+          if (navIdleTimer) clearTimeout(navIdleTimer);
+          navClickLockTimer = setTimeout(() => releaseNavLock(true), 2400);
+          navIdleTimer = setTimeout(() => releaseNavLock(true), 220);
+        });
+      });
+
+      // 支持 scrollend 的浏览器在平滑滚动结束瞬间精准解锁
+      window.addEventListener('scrollend', () => releaseNavLock(true), { passive: true });
+
+      // 用户主动触摸或滚轮滑动时立即解除点击锁
+      window.addEventListener('touchstart', () => releaseNavLock(false), { passive: true });
+      window.addEventListener('wheel', () => releaseNavLock(false), { passive: true });
+
+      window.addEventListener('scroll', requestNavUpdate, { passive: true });
+      window.addEventListener('resize', requestNavUpdate, { passive: true });
+      updateActiveNavByScroll();
     }
   }
 
