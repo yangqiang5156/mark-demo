@@ -28,10 +28,9 @@ jobs:
           mkdir -p dist
           cp index.html dist/
           cp -r css js dist/
-          # 如果以后新增了 assets/、images/、favicon.ico 等静态资源，
-          # 请取消下面注释或按需补充复制命令：
-          # [ -d assets ] && cp -r assets dist/ || true
-          # [ -f favicon.ico ] && cp favicon.ico dist/ || true
+          # 如果仓库中存在本地静态资源目录或图标，自动一并复制
+          [ -d assets ] && cp -r assets dist/ || true
+          [ -f favicon.ico ] && cp favicon.ico dist/ || true
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3

@@ -9,7 +9,23 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="林知夏 · 新媒体爆款作品与个人展业主页">
   <meta property="og:description" content="查看过往爆款微信公众号文章、抖音/视频号短视频、小红书图文复盘及完整履历。支持手机端与电脑端浏览。">
-  <meta name="theme-color" content="#0B0C10">
+  <meta name="theme-color" content="#08090D">
+  <!-- 防闪烁主题初始化：默认使用全站深色黑曜石画廊，并读取访客偏好 -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('portfolio_theme');
+        var theme = saved === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        if (theme === 'light') {
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', '#FAF9F6');
+        }
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -29,6 +45,15 @@
       </nav>
 
       <div class="header-actions">
+        <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="切换浅色模式" title="切换浅色模式">
+          <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-share-top">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>

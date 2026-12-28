@@ -29,6 +29,7 @@
     activeWork: null,
     xhsSlideIndex: 0,
     videoStepIndex: 0,
+    videoViewMode: 'player',
     videoTimer: null
   };
 
@@ -54,6 +55,7 @@
     btnCopyWorkLink: document.getElementById('btn-copy-work-link'),
     btnShareTop: document.getElementById('btn-share-top'),
     btnShareMobile: document.getElementById('btn-share-mobile'),
+    btnThemeToggle: document.getElementById('btn-theme-toggle'),
     toastContainer: document.getElementById('toast-container')
   };
 
@@ -115,6 +117,191 @@
       return 'video is-channel';
     }
     return work.platform;
+  }
+
+  /**
+   * 安全过滤媒体/链接 URL
+   * - 支持 https://、http://、//（自动补全为 https://）与本地相对路径
+   * - allowDataImage=true 时仅额外放行 data:image/（用于 <img> 预览）
+   * - 严格拒绝 javascript:、vbscript: 等危险协议
+   */
+  function sanitizeUrl(url, options) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('//')) {
+      return 'https:' + raw;
+    }
+    if (/^https?:\/\//i.test(raw)) {
+      return raw;
+    }
+    if (options && options.allowDataImage && /^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml)[;,]/i.test(raw)) {
+      return raw;
+    }
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) {
+      return '';
+    }
+    return raw;
+  }
+
+  function normalizeImageEntry(entry) {
+    if (!entry) return null;
+    if (typeof entry === 'string') {
+      const url = sanitizeUrl(entry, { allowDataImage: true });
+      return url ? { url, caption: '' } : null;
+    }
+    if (typeof entry === 'object' && entry.url) {
+      const url = sanitizeUrl(entry.url, { allowDataImage: true });
+      return url ? { url, caption: String(entry.caption || '') } : null;
+    }
+    return null;
+  }
+
+  function getXhsMedia(work) {
+    const rawImages = (work.xhs && Array.isArray(work.xhs.images) && work.xhs.images) || [];
+    const photos = rawImages.map(normalizeImageEntry).filter(Boolean);
+    if (photos.length > 0) {
+      return { mode: 'images', items: photos };
+    }
+    const slides = (work.xhs && Array.isArray(work.xhs.slides) && work.xhs.slides) || [];
+    return { mode: 'slides', items: slides };
+  }
+
+  function getWorkCoverImage(work) {
+    const direct = sanitizeUrl(work.coverImage, { allowDataImage: true });
+    if (direct) return direct;
+    if (work.platform === 'xiaohongshu') {
+      const media = getXhsMedia(work);
+      if (media.mode === 'images' && media.items[0]) {
+        return media.items[0].url;
+      }
+    }
+    return '';
+  }
+
+  function getOriginalLinkLabel(work) {
+    if (work.platform === 'wechat') return '查看公众号原文 ↗';
+    if (work.platform === 'xiaohongshu') return '去小红书看原笔记 ↗';
+    if (work.subPlatform === '微信视频号') return '去视频号看原视频 ↗';
+    if (work.subPlatform === '抖音') return '去抖音看原视频 ↗';
+    return '查看原平台作品 ↗';
+  }
+
+  function hasRealVideo(work) {
+    const v = work && work.video;
+    if (!v) return false;
+    return Boolean(sanitizeUrl(v.videoUrl) || sanitizeUrl(v.embedUrl));
+  }
+
+  function renderXhsSlideHtml(work, media, slideIndex) {
+    const total = media.items.length;
+    if (!total) return '';
+    if (media.mode === 'images') {
+      const photo = media.items[slideIndex] || media.items[0];
+      const safeHref = sanitizeUrl(photo.url);
+      const openOrig = safeHref
+        ? `<a class="xhs-photo-open" href="${esc(safeHref)}" target="_blank" rel="noopener noreferrer">查看原图 ↗</a>`
+        : '';
+      const caption = photo.caption
+        ? `<div class="xhs-photo-caption">${esc(photo.caption)}</div>`
+        : '';
+      return `
+        <div class="xhs-photo-card">
+          <div class="xhs-photo-top">
+            <span class="xhs-photo-page">${slideIndex + 1} / ${total}</span>
+            ${openOrig}
+          </div>
+          <div class="xhs-photo-frame">
+            <img src="${esc(photo.url)}" alt="${esc(work.title)} 第 ${slideIndex + 1} 张" loading="eager">
+          </div>
+          ${caption}
+        </div>
+      `;
+    }
+    return CR.renderXhsSlide(work, slideIndex);
+  }
+
+  function renderRealVideoPlayerHtml(work) {
+    const v = work.video || {};
+    const videoUrl = sanitizeUrl(v.videoUrl);
+    const embedUrl = sanitizeUrl(v.embedUrl);
+    const posterUrl = sanitizeUrl(v.posterUrl || getWorkCoverImage(work), { allowDataImage: true });
+    const isHorizontal = v.aspectRatio === '16/9';
+    const ratioClass = isHorizontal ? 'is-horizontal' : 'is-vertical';
+
+    if (videoUrl) {
+      return `
+        <div class="real-video-shell ${ratioClass}">
+          <video
+            class="real-video-el"
+            src="${esc(videoUrl)}"
+            ${posterUrl ? `poster="${esc(posterUrl)}"` : ''}
+            controls
+            playsinline
+            webkit-playsinline
+            preload="metadata"
+          >
+            当前浏览器暂不支持原生视频播放。
+          </video>
+        </div>
+      `;
+    }
+
+    if (embedUrl) {
+      return `
+        <div class="embed-video-shell ${ratioClass}">
+          <iframe
+            src="${esc(embedUrl)}"
+            title="${esc(work.title)}"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowfullscreen
+            scrolling="no"
+            frameborder="0"
+          ></iframe>
+        </div>
+      `;
+    }
+
+    return '';
+  }
+
+  function renderVideoStoryboardHtml(work) {
+    const steps = (work.video && work.video.storyboard) || [];
+    if (!steps.length) return '';
+    return `
+      <div id="video-frame-container">
+        ${CR.renderVideoFrame(work, state.videoStepIndex)}
+      </div>
+
+      <div class="video-controls-bar">
+        <span style="font-size:12.5px;color:var(--text-tertiary);">点击下方时间轴节点，切换对应分镜画面与口播台词</span>
+        <button type="button" class="btn btn-accent btn-sm" id="btn-video-autoplay">▶ 模拟连播分镜</button>
+      </div>
+
+      <div class="video-step-pills" id="video-step-pills">
+        ${steps
+          .map(
+            (st, idx) => `
+              <button type="button" class="video-step-btn${idx === state.videoStepIndex ? ' active' : ''}" data-step="${idx}">
+                <div class="video-step-time">${esc(st.time)}</div>
+                <div class="video-step-name">${esc(st.stage)}</div>
+                <div class="video-step-purpose">${esc(st.purpose)}</div>
+              </button>
+            `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function pauseModalMedia() {
+    els.modalBody.querySelectorAll('video').forEach((v) => {
+      try {
+        v.pause();
+      } catch (err) {
+        // 忽略暂停异常
+      }
+    });
   }
 
   // ============================================================
@@ -292,11 +479,18 @@
       .map((w) => {
         const isVideo = w.platform === 'video';
         const isXhs = w.platform === 'xiaohongshu';
+        const xhsMedia = isXhs ? getXhsMedia(w) : null;
+        const xhsCount = xhsMedia ? xhsMedia.items.length : w.slideCount || 0;
+        const coverImgUrl = getWorkCoverImage(w);
         const previewStats = (w.stats || []).slice(0, 3);
         const actionText = isVideo
-          ? '查看视频分镜脚本 →'
+          ? hasRealVideo(w)
+            ? '播放成片与复盘 →'
+            : '查看视频分镜脚本 →'
           : isXhs
-          ? `滑动查看 ${w.slideCount} 图轮播 →`
+          ? xhsMedia.mode === 'images'
+            ? `滑动查看 ${xhsCount} 张实拍 →`
+            : `滑动查看 ${xhsCount} 图轮播 →`
           : '阅读文章精选与复盘 →';
 
         const videoOverlay = isVideo
@@ -313,13 +507,17 @@
           : '';
 
         const xhsBadge = isXhs
-          ? `<span class="cover-bottom-pill">${w.slideCount} 图轮播</span>`
+          ? `<span class="cover-bottom-pill">${xhsCount} ${xhsMedia.mode === 'images' ? '张实拍' : '图轮播'}</span>`
           : '';
+
+        const coverVisual = coverImgUrl
+          ? `<div class="work-cover-fallback">${CR.renderCardCover(w)}</div><img class="work-cover-img" src="${esc(coverImgUrl)}" alt="${esc(w.title)}" loading="lazy" onerror="this.remove()">`
+          : CR.renderCardCover(w);
 
         return `
           <article class="work-card" tabindex="0" role="button" data-work-id="${esc(w.id)}" aria-label="查看作品：${esc(w.title)}">
             <div class="work-cover">
-              ${CR.renderCardCover(w)}
+              ${coverVisual}
               <span class="cover-badge">${esc(w.badge)}</span>
               ${videoOverlay}
               ${xhsBadge}
@@ -399,15 +597,9 @@
         .join('')}
     `;
 
-    const avatarThemes = [
-      { bg: '#FFF7ED', color: '#C2410C' },
-      { bg: '#ECFDF5', color: '#047857' },
-      { bg: '#EFF6FF', color: '#1D4ED8' }
-    ];
-
     els.testimonialsGrid.innerHTML = DATA.testimonials
       .map((t, idx) => {
-        const theme = avatarThemes[idx % avatarThemes.length];
+        const toneClass = `tone-${idx % 3}`;
         const initial = String(t.author || '').trim().slice(0, 1) || '评';
         const tagHtml = t.tag ? `<span class="testimonial-tag">${esc(t.tag)}</span>` : '';
         return `
@@ -420,7 +612,7 @@
             </div>
             <blockquote class="testimonial-quote">${esc(t.quote)}</blockquote>
             <figcaption class="testimonial-footer">
-              <span class="testimonial-avatar" style="background:${theme.bg};color:${theme.color};" aria-hidden="true">${esc(initial)}</span>
+              <span class="testimonial-avatar ${toneClass}" aria-hidden="true">${esc(initial)}</span>
               <div class="testimonial-person">
                 <div class="testimonial-author">${esc(t.author)}</div>
                 <div class="testimonial-title">${esc(t.title)}</div>
@@ -512,6 +704,11 @@
   }
 
   function renderSidePanel(work) {
+    const origUrl = sanitizeUrl(work.originalUrl);
+    const origBtnHtml = origUrl
+      ? `<a class="btn btn-outline btn-original-link" href="${esc(origUrl)}" target="_blank" rel="noopener noreferrer" style="width:100%;">${esc(getOriginalLinkLabel(work))}</a>`
+      : '';
+
     return `
       <aside class="modal-side">
         <div class="side-panel">
@@ -546,6 +743,8 @@
           </div>
         </div>
 
+        ${origBtnHtml}
+
         <button type="button" class="btn btn-primary" id="btn-side-copy-link" style="width:100%;">
           分享这篇作品链接
         </button>
@@ -569,15 +768,20 @@
           <div class="wx-article-box">
             <p class="wx-article-lead">${esc(work.article.lead)}</p>
             ${sections
-              .map(
-                (sec) => `
+              .map((sec) => {
+                const imgUrl = sanitizeUrl(sec.image, { allowDataImage: true });
+                const imgHtml = imgUrl
+                  ? `<figure class="wx-section-figure"><img src="${esc(imgUrl)}" alt="${esc(sec.heading)}" loading="lazy" onerror="this.parentElement.remove()"></figure>`
+                  : '';
+                return `
                   <div class="wx-section">
                     <h4>${esc(sec.heading)}</h4>
                     <p>${esc(sec.body)}</p>
+                    ${imgHtml}
                     ${sec.quote ? `<blockquote class="wx-quote">${esc(sec.quote)}</blockquote>` : ''}
                   </div>
-                `
-              )
+                `;
+              })
               .join('')}
           </div>
         </div>
@@ -588,6 +792,24 @@
 
   function buildVideoModalContent(work) {
     const steps = (work.video && work.video.storyboard) || [];
+    const realVideo = hasRealVideo(work);
+    const hasStoryboard = steps.length > 0;
+    const modeTabsHtml =
+      realVideo && hasStoryboard
+        ? `
+          <div class="video-mode-tabs" role="tablist" aria-label="视频查看模式">
+            <button type="button" role="tab" class="video-mode-tab${state.videoViewMode === 'player' ? ' active' : ''}" data-video-mode="player" aria-selected="${state.videoViewMode === 'player'}">▶ 播放成片</button>
+            <button type="button" role="tab" class="video-mode-tab${state.videoViewMode === 'storyboard' ? ' active' : ''}" data-video-mode="storyboard" aria-selected="${state.videoViewMode === 'storyboard'}">分镜脚本拆解</button>
+          </div>
+        `
+        : '';
+
+    const stageContent = realVideo
+      ? state.videoViewMode === 'storyboard' && hasStoryboard
+        ? renderVideoStoryboardHtml(work)
+        : renderRealVideoPlayerHtml(work)
+      : renderVideoStoryboardHtml(work);
+
     return `
       <div class="modal-grid">
         <div class="video-player-wrap">
@@ -602,27 +824,10 @@
             </div>
           </div>
 
-          <div id="video-frame-container">
-            ${CR.renderVideoFrame(work, state.videoStepIndex)}
-          </div>
+          ${modeTabsHtml}
 
-          <div class="video-controls-bar">
-            <span style="font-size:12.5px;color:var(--text-tertiary);">点击下方时间轴节点，切换对应分镜画面与口播台词</span>
-            <button type="button" class="btn btn-accent btn-sm" id="btn-video-autoplay">▶ 模拟连播分镜</button>
-          </div>
-
-          <div class="video-step-pills" id="video-step-pills">
-            ${steps
-              .map(
-                (st, idx) => `
-                  <button type="button" class="video-step-btn${idx === state.videoStepIndex ? ' active' : ''}" data-step="${idx}">
-                    <div class="video-step-time">${esc(st.time)}</div>
-                    <div class="video-step-name">${esc(st.stage)}</div>
-                    <div class="video-step-purpose">${esc(st.purpose)}</div>
-                  </button>
-                `
-              )
-              .join('')}
+          <div id="video-stage-content">
+            ${stageContent}
           </div>
         </div>
         ${renderSidePanel(work)}
@@ -631,7 +836,9 @@
   }
 
   function buildXhsModalContent(work) {
-    const slides = (work.xhs && work.xhs.slides) || [];
+    const media = getXhsMedia(work);
+    const count = media.items.length;
+    const modeDesc = media.mode === 'images' ? '实拍图' : '图文';
     return `
       <div class="modal-grid">
         <div class="xhs-carousel-wrap">
@@ -642,18 +849,18 @@
               <span>·</span>
               <span>${esc(work.date)}</span>
               <span>·</span>
-              <span>共 ${slides.length} 页图文（支持左右滑动 / 方向键切换）</span>
+              <span>共 ${count} 页${modeDesc}（支持左右滑动 / 方向键切换）</span>
             </div>
           </div>
 
           <div class="xhs-stage" id="xhs-stage">
-            <div id="xhs-slide-container">${CR.renderXhsSlide(work, state.xhsSlideIndex)}</div>
+            <div id="xhs-slide-container">${renderXhsSlideHtml(work, media, state.xhsSlideIndex)}</div>
           </div>
 
           <div class="xhs-controls-bar">
             <button type="button" class="xhs-nav-btn" id="btn-xhs-prev" aria-label="上一页">‹ 上一页</button>
             <div class="xhs-dots" id="xhs-dots">
-              ${slides
+              ${media.items
                 .map(
                   (_, idx) =>
                     `<button type="button" class="xhs-dot${idx === state.xhsSlideIndex ? ' active' : ''}" data-slide="${idx}" aria-label="切换到第 ${idx + 1} 页"></button>`
@@ -688,13 +895,37 @@
     });
   }
 
+  function bindVideoStoryboardEvents(work) {
+    document.querySelectorAll('.video-step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopVideoAutoPlay();
+        updateVideoStep(work, Number(btn.dataset.step));
+      });
+    });
+
+    const autoBtn = document.getElementById('btn-video-autoplay');
+    if (autoBtn) {
+      autoBtn.addEventListener('click', () => {
+        if (state.videoTimer) {
+          stopVideoAutoPlay();
+          return;
+        }
+        autoBtn.textContent = '⏸ 暂停连播';
+        state.videoTimer = setInterval(() => {
+          updateVideoStep(work, state.videoStepIndex + 1);
+        }, 2600);
+      });
+    }
+  }
+
   function updateXhsSlide(work, index) {
-    const slides = (work.xhs && work.xhs.slides) || [];
-    if (!slides.length) return;
-    state.xhsSlideIndex = (index + slides.length) % slides.length;
+    const media = getXhsMedia(work);
+    const total = media.items.length;
+    if (!total) return;
+    state.xhsSlideIndex = (index + total) % total;
     const container = document.getElementById('xhs-slide-container');
     if (container) {
-      container.innerHTML = CR.renderXhsSlide(work, state.xhsSlideIndex);
+      container.innerHTML = renderXhsSlideHtml(work, media, state.xhsSlideIndex);
     }
     document.querySelectorAll('.xhs-dot').forEach((dot) => {
       dot.classList.toggle('active', Number(dot.dataset.slide) === state.xhsSlideIndex);
@@ -710,25 +941,33 @@
     }
 
     if (work.platform === 'video') {
-      document.querySelectorAll('.video-step-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
+      document.querySelectorAll('.video-mode-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const nextMode = tab.dataset.videoMode;
+          if (!nextMode || nextMode === state.videoViewMode) return;
           stopVideoAutoPlay();
-          updateVideoStep(work, Number(btn.dataset.step));
+          pauseModalMedia();
+          state.videoViewMode = nextMode;
+          document.querySelectorAll('.video-mode-tab').forEach((btn) => {
+            const active = btn.dataset.videoMode === nextMode;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+          });
+          const stage = document.getElementById('video-stage-content');
+          if (stage) {
+            stage.innerHTML =
+              nextMode === 'storyboard'
+                ? renderVideoStoryboardHtml(work)
+                : renderRealVideoPlayerHtml(work);
+            if (nextMode === 'storyboard') {
+              bindVideoStoryboardEvents(work);
+            }
+          }
         });
       });
 
-      const autoBtn = document.getElementById('btn-video-autoplay');
-      if (autoBtn) {
-        autoBtn.addEventListener('click', () => {
-          if (state.videoTimer) {
-            stopVideoAutoPlay();
-            return;
-          }
-          autoBtn.textContent = '⏸ 暂停连播';
-          state.videoTimer = setInterval(() => {
-            updateVideoStep(work, state.videoStepIndex + 1);
-          }, 2600);
-        });
+      if (!hasRealVideo(work) || state.videoViewMode === 'storyboard') {
+        bindVideoStoryboardEvents(work);
       }
     }
 
@@ -772,14 +1011,31 @@
     if (!work) return;
 
     stopVideoAutoPlay();
+    pauseModalMedia();
     state.activeWork = work;
     state.xhsSlideIndex = 0;
     state.videoStepIndex = 0;
+    state.videoViewMode = hasRealVideo(work) ? 'player' : 'storyboard';
 
     els.modalHeaderLeft.innerHTML = `
       <span class="platform-pill ${getPlatformClass(work)}">${esc(work.subPlatform)}</span>
       <span class="modal-header-account">${esc(work.account)} · ${esc(work.badge)}</span>
     `;
+
+    // 顶栏动态维护「查看原平台作品」快捷跳转按钮
+    const prevOrigLink = document.getElementById('modal-original-link-top');
+    if (prevOrigLink) prevOrigLink.remove();
+    const topOrigUrl = sanitizeUrl(work.originalUrl);
+    if (topOrigUrl && els.btnCopyWorkLink && els.btnCopyWorkLink.parentElement) {
+      const link = document.createElement('a');
+      link.id = 'modal-original-link-top';
+      link.className = 'btn btn-outline btn-sm modal-original-top-btn';
+      link.href = topOrigUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = getOriginalLinkLabel(work);
+      els.btnCopyWorkLink.parentElement.insertBefore(link, els.btnCopyWorkLink);
+    }
 
     if (work.platform === 'wechat') {
       els.modalBody.innerHTML = buildWechatModalContent(work);
@@ -806,6 +1062,7 @@
   function closeWorkModal() {
     if (!state.activeWork) return;
     stopVideoAutoPlay();
+    pauseModalMedia();
     state.activeWork = null;
     els.modal.classList.remove('is-open');
     document.body.classList.remove('modal-open');
@@ -817,6 +1074,10 @@
     setTimeout(() => {
       if (!state.activeWork) {
         els.modal.hidden = true;
+        // 关闭后清空内容，确保视频/B站 iframe 彻底停止播放
+        els.modalBody.innerHTML = '';
+        const topLink = document.getElementById('modal-original-link-top');
+        if (topLink) topLink.remove();
       }
     }, 220);
   }
@@ -881,7 +1142,39 @@
       }
     });
 
-    // 顶部与移动端分享/导出
+    // 顶栏深/浅主题一键切换（默认全站深色黑曜石画廊，记忆访客偏好）
+    const applyThemeMeta = (theme) => {
+      const isLight = theme === 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', isLight ? '#FAF9F6' : '#08090D');
+      }
+      if (els.btnThemeToggle) {
+        const label = isLight ? '切换暗夜画廊模式' : '切换浅色模式';
+        els.btnThemeToggle.setAttribute('aria-label', label);
+        els.btnThemeToggle.setAttribute('title', label);
+      }
+    };
+
+    const currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    applyThemeMeta(currentTheme);
+
+    if (els.btnThemeToggle) {
+      els.btnThemeToggle.addEventListener('click', () => {
+        const now = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+        const next = now === 'light' ? 'dark' : 'light';
+        applyThemeMeta(next);
+        try {
+          localStorage.setItem('portfolio_theme', next);
+        } catch (err) {
+          // 忽略无痕模式存储异常
+        }
+        showToast(next === 'light' ? '已切换至浅色模式' : '已切换至暗夜画廊模式');
+      });
+    }
+
+    // 顶部与移动端分享
     els.btnShareTop.addEventListener('click', () => {
       copyText(getShareUrl(''), '已复制主页链接，发给好友即可查看');
     });

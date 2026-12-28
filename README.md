@@ -47,6 +47,36 @@ python3 -m http.server 8765
 - `works`：公众号文章、抖音/视频号视频、小红书图文的内容、数据与创作复盘
 - `experiences` / `skills` / `testimonials`：个人经历、技能标签与合作评价
 
+## 配置真实视频、实拍图与原平台链接
+
+网站原生支持以下真实媒体能力（**全部可选**，留空时自动回退到内置 SVG 封面和模拟预览）：
+
+| 字段 | 位置 | 说明 |
+| --- | --- | --- |
+| `coverImage` | 每个作品顶层 | 真实封面图 URL（推荐对象存储直链或 `assets/xxx.jpg`），加载失败会自动回退 SVG 封面 |
+| `originalUrl` | 每个作品顶层 | 公众号原文 / 抖音 / 视频号 / 小红书原作品链接，弹窗自动显示跳转按钮 |
+| `video.videoUrl` | 视频作品 | MP4 视频直链（优先于 `embedUrl` 使用原生 `<video>` 播放） |
+| `video.embedUrl` | 视频作品 | B 站等平台 `iframe` 嵌入地址，如 `https://player.bilibili.com/player.html?bvid=BVxxxx&high_quality=1&danmaku=0` |
+| `video.posterUrl` | 视频作品 | 播放器预览封面图（不填则自动复用 `coverImage`） |
+| `video.aspectRatio` | 视频作品 | 竖屏填 `'9/16'`（默认），横屏填 `'16/9'` |
+| `xhs.images` | 小红书作品 | 实拍图列表，支持 `['url1', 'url2']` 或 `[{ url: 'url1', caption: '图注' }]` |
+| `article.sections[i].image` | 公众号作品 | 可选正文插图 URL |
+
+### 推荐视频托管方案：Cloudflare R2
+
+不要把大体积 `.mp4` 直接提交到 GitHub 仓库（Cloudflare Pages 单文件上限 25MB）。推荐使用 **Cloudflare R2**（每月 10GB 免费存储 + 无限免费出口流量）：
+
+1. 先用 `ffmpeg` 将视频压成网页秒开格式（H.264 + `faststart`）：
+
+```bash
+ffmpeg -i 原视频.mp4 -vcodec libx264 -crf 24 -preset fast -acodec aac -b:a 128k -movflags +faststart vd-01.mp4
+```
+
+2. 在 Cloudflare 控制台 → **R2 Object Storage** 创建 Bucket（如 `portfolio-media`），上传 `vd-01.mp4` 及封面图。
+3. 在 Bucket 的 **Settings → Public Access → Custom Domains** 绑定自定义子域名（如 `media.example.com`），把获得的直链（如 `https://media.example.com/vd-01.mp4`）填入 `js/data.js` 的 `video.videoUrl`。
+
+> 如果你填写了 `videoUrl` 或 `embedUrl`，弹窗内会自动出现「播放成片 / 分镜脚本拆解」切换胶囊，访客既能看真实成片也能看你的脚本复盘；关闭弹窗时会自动暂停并释放播放，避免后台继续出声。
+
 ## 免费上线部署
 
 由于是纯静态网站，你可以直接推送到 GitHub 仓库后，使用以下任一平台零配置免费发布并获得可分享网址：

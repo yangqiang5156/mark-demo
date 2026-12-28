@@ -5,6 +5,18 @@
  * 1. 本文件包含所有个人资料、核心战绩、爆款作品、履历、技能与评价数据。
  * 2. 当前默认提供高质量模拟数据，方便直接预览完整效果。
  * 3. 如需替换为你的真实作品，只需按相同字段修改对应内容即可。
+ *
+ * 真实媒体配置说明（全部为可选字段，留空时自动使用内置 SVG 封面与模拟预览）：
+ * - coverImage  ：真实封面图 URL（如 Cloudflare R2 / COS / OSS 直链，或本地 assets/xxx.jpg）
+ * - originalUrl ：原平台作品链接（微信公众号原文 / 抖音 / 视频号 / 小红书笔记链接）
+ * - video.videoUrl    ：MP4 视频直链（推荐 720p/1080p H.264 + faststart）
+ * - video.embedUrl    ：B 站等平台的 iframe 嵌入地址
+ *                       例：https://player.bilibili.com/player.html?bvid=BVxxxx&high_quality=1&danmaku=0
+ * - video.posterUrl   ：视频播放器封面图（不填则自动复用 coverImage）
+ * - video.aspectRatio ：视频比例，竖屏填 '9/16'，横屏填 '16/9'
+ * - xhs.images        ：小红书实拍图数组，支持字符串 ['url1', 'url2']
+ *                       或带图注对象 [{ url: 'url1', caption: '图注说明' }]
+ * - article.sections[i].image：公众号正文某小节的可选插图 URL
  */
 
 window.PORTFOLIO_DATA = {
@@ -66,6 +78,8 @@ window.PORTFOLIO_DATA = {
       platform: 'wechat',
       subPlatform: '微信公众号',
       title: '县城咖啡热退潮后，我调研了 30 家小店发现真正赚钱的逻辑',
+      coverImage: '',
+      originalUrl: '',
       summary: '历时 3 周实地访谈长三角 4 座县城的 30 位独立咖啡店主，拆解房租、坪效、复购与社交场景的真实盈利模型。',
       account: '知夏慢写',
       date: '2026-10-18',
@@ -118,6 +132,8 @@ window.PORTFOLIO_DATA = {
       platform: 'wechat',
       subPlatform: '微信公众号',
       title: '工作第 2 年，我用这套「反内耗工作流」把周报写成了晋升述职书',
+      coverImage: '',
+      originalUrl: '',
       summary: '为什么你干了 80% 的脏活累活，年终述职却无话可说？分享一套可立刻落地的日常记录与向上汇报模板。',
       account: '知夏慢写',
       date: '2026-08-29',
@@ -170,6 +186,8 @@ window.PORTFOLIO_DATA = {
       platform: 'wechat',
       subPlatform: '微信公众号',
       title: '普通人用好 AI 的第一课：别再背提示词了，先拆解你的工作 SOP',
+      coverImage: '',
+      originalUrl: '',
       summary: '不堆砌晦涩术语，用新媒体选题、脚本润色、评论区洞察 3 个真实案例，讲透 AI 提效的底层步骤。',
       account: '知夏慢写',
       date: '2026-06-14',
@@ -224,6 +242,8 @@ window.PORTFOLIO_DATA = {
       platform: 'video',
       subPlatform: '抖音',
       title: '月薪 6K 到 1.8W，面试官最怕你问这 3 个反杀问题',
+      coverImage: '',
+      originalUrl: '',
       summary: '高节奏口播干货，用“前 3 秒反转场景 + 3 条即拿即用提问公式”，精准击中求职与跳槽群体痛点。',
       account: '林知夏聊增长',
       date: '2026-11-06',
@@ -248,6 +268,10 @@ window.PORTFOLIO_DATA = {
         { label: '单条涨粉', value: '+3.1W' }
       ],
       video: {
+        videoUrl: '',
+        embedUrl: '',
+        posterUrl: '',
+        aspectRatio: '9/16',
         platformLabel: '抖音竖版 9:16',
         duration: '01:12',
         bgm: '轻快鼓点 · 信息流卡点剪辑',
@@ -293,6 +317,8 @@ window.PORTFOLIO_DATA = {
       platform: 'video',
       subPlatform: '微信视频号',
       title: '为什么越努力的人越容易在职场「隐身」？30 秒看懂汇报底层逻辑',
+      coverImage: '',
+      originalUrl: '',
       summary: '专为微信视频号熟人社交分发设计的认知短片，转发量接近点赞量两倍，单条撬动大量私域关注。',
       account: '林知夏聊增长',
       date: '2026-09-21',
@@ -317,6 +343,10 @@ window.PORTFOLIO_DATA = {
         { label: '完播率', value: '38.5%' }
       ],
       video: {
+        videoUrl: '',
+        embedUrl: '',
+        posterUrl: '',
+        aspectRatio: '9/16',
         platformLabel: '微信视频号 3:4 / 9:16',
         duration: '00:54',
         bgm: '舒缓钢琴律动 · 纪实口播',
@@ -362,6 +392,8 @@ window.PORTFOLIO_DATA = {
       platform: 'video',
       subPlatform: '抖音',
       title: '把 8㎡ 租房书桌改造成高效内容工作室，总花费不到 600 元',
+      coverImage: '',
+      originalUrl: '',
       summary: '结合“低预算改造”与“真实创作者日常”的场景种草短视频，自然植入桌面好物，实现高收藏与带货转化。',
       account: '林知夏聊增长',
       date: '2026-07-08',
@@ -386,6 +418,10 @@ window.PORTFOLIO_DATA = {
         { label: '商品点击', value: '3,200+' }
       ],
       video: {
+        videoUrl: '',
+        embedUrl: '',
+        posterUrl: '',
+        aspectRatio: '9/16',
         platformLabel: '抖音竖版 9:16',
         duration: '01:28',
         bgm: 'Lo-fi 轻节奏 · 环境音 ASMR',
@@ -433,6 +469,8 @@ window.PORTFOLIO_DATA = {
       platform: 'xiaohongshu',
       subPlatform: '小红书图文',
       title: '入职新媒体 90 天复盘｜从 0 做起万粉账号的 6 张 SOP 表',
+      coverImage: '',
+      originalUrl: '',
       summary: '高密度干货多图轮播笔记，将起号定位、选题池、标题库、排期表与复盘公式可视化，收藏远超点赞。',
       account: '知夏笔记',
       date: '2026-11-19',
@@ -457,6 +495,7 @@ window.PORTFOLIO_DATA = {
         { label: '单篇涨粉', value: '+6,400' }
       ],
       xhs: {
+        images: [],
         caption: '刚转行做新媒体的时候每天都很慌，生怕数据掉下去。熬过前 90 天把账号做到 1.2W 粉之后，我把用过最顺手的 6 张核心表格整理出来了。没有虚头巴脑的理论，新人拿走就能直接往自己的赛道里套！觉得有用记得先码住，改天做选题时翻出来对着填👇',
         hashtags: ['#新媒体运营', '#小红书干货', '#职场新人成长', '#账号定位', '#内容复盘'],
         slides: [
@@ -553,6 +592,8 @@ window.PORTFOLIO_DATA = {
       platform: 'xiaohongshu',
       subPlatform: '小红书图文',
       title: '别再乱找配色了！做爆款封面我只用这 4 套高点击率模板',
+      coverImage: '',
+      originalUrl: '',
       summary: '结合真实点击率测试数据，拆解大字报、杂志风、对比图与手账清单 4 套最适合职场/知识博主的视觉配方。',
       account: '知夏笔记',
       date: '2026-09-05',
@@ -577,6 +618,7 @@ window.PORTFOLIO_DATA = {
         { label: '单篇涨粉', value: '+4,800' }
       ],
       xhs: {
+        images: [],
         caption: '以前做封面总想塞很多元素、换十几种颜色，结果发出去点击率连 5% 都不到。后来测试了 60 多篇笔记才发现：手机信息流里每张封面只会被扫一眼 0.5 秒！把今天整理好的 4 套懒人配色公式拿去用，设计小白 5 分钟也能做出清爽高级的高点击率封面🎨',
         hashtags: ['#小红书封面', '#配色灵感', '#自媒体工具', '#设计排版', '#高效创作'],
         slides: [
@@ -659,6 +701,8 @@ window.PORTFOLIO_DATA = {
       platform: 'xiaohongshu',
       subPlatform: '小红书图文',
       title: '打工人下班后的 2 小时自媒体实录：我是怎么保持日更不崩的',
+      coverImage: '',
+      originalUrl: '',
       summary: '真实生活感时间表拆解 + 情绪价值叙事，打破“副业只能靠拼命熬夜”的焦虑，评论区互动异常活跃。',
       account: '知夏笔记',
       date: '2026-07-24',
@@ -683,6 +727,7 @@ window.PORTFOLIO_DATA = {
         { label: '评论数', value: '1,420' }
       ],
       xhs: {
+        images: [],
         caption: '很多人私信问我：“白天上班已经很累了，晚上到底怎么还有精力稳定输出？”其实秘诀只有 4 个字——降维执行！把一篇文章拆成 3 个极小的动作，每天下班只专注做好 2 小时，既不透支睡眠，也能慢慢攒出属于自己的长期作品集✨ 大家下班一般几点到家？评论区一起互相督促~',
         hashtags: ['#下班后的两小时', '#自媒体新手', '#自律生活', '#时间管理', '#职场副业'],
         slides: [
